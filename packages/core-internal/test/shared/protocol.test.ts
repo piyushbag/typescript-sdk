@@ -135,6 +135,30 @@ describe('protocol tests', () => {
         expect((abortReason as SdkError).code).toBe(SdkErrorCode.ConnectionClosed);
     });
 
+    test('should answer invalid spec request params with InvalidParams instead of InternalError', async () => {
+        await protocol.connect(transport);
+
+        protocol.setRequestHandler('logging/setLevel', async () => ({}));
+
+        transport.onmessage?.({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'logging/setLevel',
+            params: { level: 'superduper' }
+        });
+
+        await vi.waitFor(() => expect(sendSpy).toHaveBeenCalledTimes(1));
+
+        expect(sendSpy.mock.calls[0]?.[0]).toEqual({
+            jsonrpc: '2.0',
+            id: 1,
+            error: expect.objectContaining({
+                code: ProtocolErrorCode.InvalidParams,
+                message: expect.stringContaining('Invalid params for logging/setLevel')
+            })
+        });
+    });
+
     test('should remove abort listener from caller signal when request settles', async () => {
         await protocol.connect(transport);
 
